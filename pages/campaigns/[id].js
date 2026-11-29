@@ -222,7 +222,7 @@ export default function CampaignDetail() {
             <picture>
               <source media="(min-width: 768px)" srcSet={campaign.cover_horizontal_url || campaign.cover_url} />
               <img 
-                src={campaign.cover_vertical_url || campaign.cover_url} 
+                src={campaign.cover_url} 
                 alt={localizedTitle} 
                 className="w-full h-auto max-h-[85vh] object-cover"
               />
