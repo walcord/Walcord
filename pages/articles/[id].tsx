@@ -37,6 +37,28 @@ function bindFrenchPunctuation(text: string): string {
     .replace(/[ \t]+([?!:;])/g, '\u00A0$1');
 }
 
+/**
+ * Evita cortes feos en subtítulos tipo "Jeu. 26 Nov - ÉCOLE DE DANSE DE L'OPÉRA NATIONAL DE PARIS".
+ */
+function formatSubtitle(text: string): string {
+  if (!text) return '';
+
+  const bound = bindFrenchPunctuation(text.trim())
+    .replace(/\s+-\s+/g, '\u00A0-\u00A0')
+    .replace(/\s+–\s+/g, '\u00A0–\u00A0');
+
+  const parts = bound.split(/\s+/);
+  if (parts.length >= 2) {
+    const last = parts[parts.length - 1];
+    if (last.length <= 7 && bound.length <= 90) {
+      parts[parts.length - 2] = `${parts[parts.length - 2]}\u00A0${last}`;
+      parts.pop();
+    }
+  }
+
+  return parts.join(' ');
+}
+
 export default function ArticleDetail() {
   const router = useRouter();
   const { id } = router.query;
@@ -231,13 +253,13 @@ export default function ArticleDetail() {
         <article className="max-w-4xl mx-auto px-6 sm:px-10">
           <header className="mb-16 md:mb-24 text-center">
             {/* Título de la Entrevista en Times New Roman */}
-            <h1 className="text-4xl md:text-6xl lg:text-7xl font-times font-normal text-gray-900 tracking-tight leading-[1.08] mb-8">
+            <h1 className="text-4xl md:text-6xl lg:text-7xl font-times font-normal text-gray-900 tracking-tight leading-[1.08] mb-8 text-balance">
               {renderItalicText(localizedTitle)}
             </h1>
 
             {localizedSubtitle && (
-              <p className="text-xl md:text-2xl font-times text-gray-600 max-w-2xl mx-auto leading-relaxed italic">
-                {renderItalicText(localizedSubtitle)}
+              <p className="text-xl md:text-2xl font-times text-gray-600 max-w-4xl mx-auto leading-relaxed italic text-balance">
+                {renderItalicText(formatSubtitle(localizedSubtitle))}
               </p>
             )}
           </header>
