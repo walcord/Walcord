@@ -8,35 +8,33 @@ import { useLanguage } from '../../context/LanguageContext';
 import { supabase } from '../../lib/supabaseClient';
 
 /**
- * Convierte *cursiva* (y opcionalmente **negrita**) en nodos React <em>/<strong>.
- * Respeta las comillas francesas « » y cualquier texto plano sin HTML peligroso.
+ * Convierte únicamente *cursiva* en nodos React <em>.
  */
-function renderFormattedText(text: string): React.ReactNode[] {
+function renderItalicText(text: string): React.ReactNode[] {
   if (!text) return [];
 
-  // Soporta **negrita** o *cursiva* (evitando capturar ** como dos * sueltos)
-  const tokenRegex = /(\*\*[^*]+\*\*|\*[^*\n]+\*)/g;
-  const parts = text.split(tokenRegex);
+  const parts = text.split(/(\*[^*\n]+\*)/g);
 
   return parts.map((part, index) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={`fmt-${index}`} className="font-semibold">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
       return (
-        <em key={`fmt-${index}`} className="italic">
+        <em key={`it-${index}`} className="italic">
           {part.slice(1, -1)}
         </em>
       );
     }
 
-    return <React.Fragment key={`fmt-${index}`}>{part}</React.Fragment>;
+    return <React.Fragment key={`txt-${index}`}>{part}</React.Fragment>;
   });
+}
+
+/**
+ * Evita que ?, !, : o ; queden solos en la línea siguiente (especialmente en francés).
+ */
+function bindFrenchPunctuation(text: string): string {
+  return text
+    .replace(/\s*\n+\s*([?!:;])/g, '\u00A0$1')
+    .replace(/[ \t]+([?!:;])/g, '\u00A0$1');
 }
 
 export default function ArticleDetail() {
@@ -234,12 +232,12 @@ export default function ArticleDetail() {
           <header className="mb-16 md:mb-24 text-center">
             {/* Título de la Entrevista en Times New Roman */}
             <h1 className="text-4xl md:text-6xl lg:text-7xl font-times font-normal text-gray-900 tracking-tight leading-[1.08] mb-8">
-              {renderFormattedText(localizedTitle)}
+              {renderItalicText(localizedTitle)}
             </h1>
 
             {localizedSubtitle && (
               <p className="text-xl md:text-2xl font-times text-gray-600 max-w-2xl mx-auto leading-relaxed italic">
-                {renderFormattedText(localizedSubtitle)}
+                {renderItalicText(localizedSubtitle)}
               </p>
             )}
           </header>
@@ -250,23 +248,26 @@ export default function ArticleDetail() {
               const trimmedText = p.trim();
 
               if (trimmedText.startsWith('/')) {
-                const questionText = trimmedText.substring(1).trim();
+                const questionText = bindFrenchPunctuation(trimmedText.substring(1).trim());
                 return (
                   <span
                     key={`text-${idx}`}
                     className="block font-sans font-semibold text-xs md:text-sm tracking-wider uppercase text-black mb-4 mt-12 text-left"
                   >
-                    {renderFormattedText(questionText)}
+                    {renderItalicText(questionText)}
                   </span>
                 );
               }
+
+              const formattedParagraph =
+                language?.toLowerCase() === 'fr' ? bindFrenchPunctuation(p) : p;
 
               return (
                 <p
                   key={`text-${idx}`}
                   className="whitespace-pre-wrap font-serif leading-relaxed md:leading-loose text-gray-800 mb-8 md:mb-10"
                 >
-                  {renderFormattedText(p)}
+                  {renderItalicText(formattedParagraph)}
                 </p>
               );
             })}
@@ -294,7 +295,7 @@ export default function ArticleDetail() {
                     />
                     {photo.caption && (
                       <figcaption className="mt-3 text-left text-[9px] md:text-[10px] tracking-[0.2em] uppercase text-gray-500 font-light">
-                        {renderFormattedText(photo.caption)}
+                        {renderItalicText(photo.caption)}
                       </figcaption>
                     )}
                   </figure>
