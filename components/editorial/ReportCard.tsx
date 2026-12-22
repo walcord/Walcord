@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useLanguage } from '../../context/LanguageContext';
+import { getReportUrl } from '../../lib/slug';
 
 function keepTrailingShortWord(text: string): string {
   if (!text) return '';
@@ -23,7 +24,8 @@ export default function ReportCard({ report }: { report: any }) {
   const rawTitle = report[`title_${langKey}`] || report.title || '';
   const title = keepTrailingShortWord(rawTitle);
 
-  const date = new Date(report.created_at);
+  const dateSource = report.published_at || report.created_at;
+  const date = dateSource ? new Date(dateSource) : new Date();
   const fallbackDate = date
     .toLocaleDateString(language || 'fr-FR', {
       day: '2-digit',
@@ -34,10 +36,11 @@ export default function ReportCard({ report }: { report: any }) {
 
   const displayDate = report.display_date || fallbackDate;
   const imageUrl = report.cover_horizontal_url || report.cover_url;
+  const href = getReportUrl({ ...report, title: rawTitle });
 
   return (
     <Link
-      href={`/reports/${report.id}`}
+      href={href}
       className="group flex flex-col h-full cursor-pointer bg-white"
     >
       <div className="w-full aspect-[4/3] overflow-hidden mb-4 bg-gray-50 flex-shrink-0">

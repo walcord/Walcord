@@ -43,3 +43,17 @@ export function getCampaignUrl(campaign: {
 export function extractCampaignIdFromParam(param: string): string {
   return extractArticleIdFromParam(param);
 }
+
+export function getReportUrl(report: {
+  id: string;
+  slug?: string | null;
+  title?: string | null;
+}): string {
+  const cleanSlug = report.slug ? slugify(report.slug) : '';
+  const fallbackSlug = cleanSlug || slugify(report.title || '');
+  return fallbackSlug ? `/reports/${fallbackSlug}--${report.id}` : `/reports/${report.id}`;
+}
+
+export function extractReportIdFromParam(param: string): string {
+  return extractArticleIdFromParam(param);
+}
