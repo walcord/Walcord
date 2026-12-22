@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -6,10 +7,8 @@ import Header from '../../components/editorial/Header';
 import MenuDrawer from '../../components/editorial/MenuDrawer';
 import { useLanguage } from '../../context/LanguageContext';
 import { supabase } from '../../lib/supabaseClient';
+import { extractArticleIdFromParam, getArticleUrl } from '../../lib/slug';
 
-/**
- * Convierte únicamente *cursiva* en nodos React <em>.
- */
 function renderItalicText(text: string): React.ReactNode[] {
   if (!text) return [];
 
@@ -28,18 +27,12 @@ function renderItalicText(text: string): React.ReactNode[] {
   });
 }
 
-/**
- * Evita que ?, !, : o ; queden solos en la línea siguiente (especialmente en francés).
- */
 function bindFrenchPunctuation(text: string): string {
   return text
     .replace(/\s*\n+\s*([?!:;])/g, '\u00A0$1')
     .replace(/[ \t]+([?!:;])/g, '\u00A0$1');
 }
 
-/**
- * Evita cortes feos en subtítulos tipo "Jeu. 26 Nov - ÉCOLE DE DANSE DE L'OPÉRA NATIONAL DE PARIS".
- */
 function formatSubtitle(text: string): string {
   if (!text) return '';
 
@@ -59,69 +52,68 @@ function formatSubtitle(text: string): string {
   return parts.join(' ');
 }
 
-export default function ArticleDetail() {
-  const router = useRouter();
-  const { id } = router.query;
-  const { language, t } = useLanguage();
+interface ArticleDetailProps {
+  article: any | null;
+  photos: any[];
+}
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [article, setArticle] = useState<any>(null);
-  const [photos, setPhotos] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+export const getServerSideProps: GetServerSideProps<ArticleDetailProps> = async (ctx) => {
+  const rawParam = String(ctx.params?.id || '');
+  const articleId = extractArticleIdFromParam(rawParam);
 
-  useEffect(() => {
-    if (!id) return;
-
-    const fetchArticleData = async () => {
-      // 1. First fetch from 'articles' table (where existing content lives)
-      let { data: articleData } = await supabase
-        .from('articles')
-        .select('*')
-        .eq('id', id)
-        .maybeSingle();
-
-      // 2. Fallback to 'interviews' table if not found in 'articles'
-      if (!articleData) {
-        const { data: interviewData } = await supabase
-          .from('interviews')
-          .select('*')
-          .eq('id', id)
-          .maybeSingle();
-        if (interviewData) {
-          articleData = interviewData;
-        }
-      }
-
-      // 3. Fetch associated gallery photos
-      const { data: photosData } = await supabase
-        .from('article_photos')
-        .select('*')
-        .eq('article_id', id)
-        .order('display_order', { ascending: true });
-
-      if (articleData) {
-        setArticle(articleData);
-      }
-
-      if (photosData && photosData.length > 0) {
-        setPhotos(photosData);
-      }
-
-      setLoading(false);
-    };
-
-    fetchArticleData();
-  }, [id]);
-
-  if (loading) {
-    return (
-      <div className="min-h-[100dvh] bg-white flex justify-center items-center">
-        <span className="text-[10px] tracking-[0.2em] uppercase text-gray-400 animate-pulse">
-          {t('loading')}
-        </span>
-      </div>
-    );
+  if (!articleId) {
+    return { props: { article: null, photos: [] } };
   }
+
+  let { data: articleData } = await supabase
+    .from('articles')
+    .select('*')
+    .eq('id', articleId)
+    .maybeSingle();
+
+  if (!articleData) {
+    const { data: interviewData } = await supabase
+      .from('interviews')
+      .select('*')
+      .eq('id', articleId)
+      .maybeSingle();
+    articleData = interviewData || null;
+  }
+
+  if (!articleData) {
+    return { props: { article: null, photos: [] } };
+  }
+
+  const canonicalPath = getArticleUrl(articleData);
+  const currentPath = `/articles/${rawParam}`;
+
+  if (articleData.slug && currentPath !== canonicalPath) {
+    return {
+      redirect: {
+        destination: canonicalPath,
+        permanent: true,
+      },
+    };
+  }
+
+  const { data: photosData } = await supabase
+    .from('article_photos')
+    .select('*')
+    .eq('article_id', articleData.id)
+    .order('display_order', { ascending: true });
+
+  return {
+    props: {
+      article: articleData,
+      photos: photosData || [],
+    },
+  };
+};
+
+export default function ArticleDetail({ article, photos }: ArticleDetailProps) {
+  const router = useRouter();
+  const { language, t } = useLanguage();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   if (!article) {
     return (
@@ -148,37 +140,34 @@ export default function ArticleDetail() {
   const localizedSubtitle = getLocalizedField('subtitle');
   const localizedContent = getLocalizedField('content');
 
-  const date = new Date(article.created_at);
-  const fallbackDate = date
-    .toLocaleDateString('en-US', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    })
-    .toUpperCase();
-  const finalDate = article.display_date || fallbackDate;
-
-  // Split content by paragraph line breaks
   const paragraphs = localizedContent
     ? localizedContent.split(/\n+/).filter((p: string) => p.trim() !== '')
     : [];
 
   const siteUrl = 'https://walcord.com';
-  const articleImage =
-    article.cover_horizontal_url || article.cover_url || article.cover_vertical_url;
+  const canonicalUrl = `${siteUrl}${getArticleUrl(article)}`;
+  const ogImage =
+    article.cover_horizontal_url ||
+    article.cover_url ||
+    article.cover_vertical_url ||
+    `${siteUrl}/logo.png`;
+  const ogDescription = (localizedSubtitle || localizedTitle || '').slice(0, 180);
+
+  const publishedDate = article.published_at || article.created_at;
+  const modifiedDate = article.updated_at || publishedDate;
 
   const newsArticleSchema = {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
     headline: localizedTitle,
-    description: localizedSubtitle || localizedTitle,
-    image: articleImage ? [articleImage] : [],
-    datePublished: article.created_at,
-    dateModified: article.updated_at || article.created_at,
+    description: ogDescription,
+    image: ogImage ? [ogImage] : [],
+    datePublished: publishedDate,
+    dateModified: modifiedDate,
     author: [
       {
         '@type': 'Person',
-        name: article.author_name || 'WALCORD Editorial',
+        name: article.author_name || 'Antoine Gamard',
       },
     ],
     publisher: {
@@ -191,7 +180,7 @@ export default function ArticleDetail() {
     },
     mainEntityOfPage: {
       '@type': 'WebPage',
-      '@id': `${siteUrl}${router.asPath}`,
+      '@id': canonicalUrl,
     },
   };
 
@@ -204,7 +193,21 @@ export default function ArticleDetail() {
     <div className="min-h-[100dvh] bg-white text-black font-sans selection:bg-black selection:text-white">
       <Head>
         <title>{localizedTitle} — WALCORD</title>
-        <meta name="description" content={localizedSubtitle || localizedTitle} />
+        <meta name="description" content={ogDescription} />
+        <link rel="canonical" href={canonicalUrl} />
+
+        <meta property="og:type" content="article" />
+        <meta property="og:site_name" content="WALCORD" />
+        <meta property="og:title" content={localizedTitle} />
+        <meta property="og:description" content={ogDescription} />
+        <meta property="og:url" content={canonicalUrl} />
+        <meta property="og:image" content={ogImage} />
+        <meta property="og:image:alt" content={localizedTitle} />
+
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={localizedTitle} />
+        <meta name="twitter:description" content={ogDescription} />
+        <meta name="twitter:image" content={ogImage} />
 
         <script
           type="application/ld+json"
@@ -216,7 +219,6 @@ export default function ArticleDetail() {
       <MenuDrawer isOpen={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
 
       <main className="pb-32 md:pb-40">
-        {/* COVER HEADER */}
         <section className="w-full px-4 md:px-12 max-w-screen-2xl mx-auto mb-12 md:mb-20 pt-24 md:pt-32">
           <div className="w-full relative">
             <picture>
@@ -249,10 +251,8 @@ export default function ArticleDetail() {
           </div>
         </section>
 
-        {/* ARTICLE CONTENT */}
         <article className="max-w-4xl mx-auto px-6 sm:px-10">
           <header className="mb-16 md:mb-24 text-center">
-            {/* Título de la Entrevista en Times New Roman */}
             <h1 className="text-4xl md:text-6xl lg:text-7xl font-times font-normal text-gray-900 tracking-tight leading-[1.08] mb-8 text-balance">
               {renderItalicText(localizedTitle)}
             </h1>
@@ -264,7 +264,6 @@ export default function ArticleDetail() {
             )}
           </header>
 
-          {/* MAIN TEXT - Restaurada la fuente anterior (font-serif) */}
           <div className="prose prose-stone prose-lg md:prose-xl max-w-none text-gray-800 font-serif">
             {paragraphs.map((p: string, idx: number) => {
               const trimmedText = p.trim();
@@ -295,7 +294,6 @@ export default function ArticleDetail() {
             })}
           </div>
 
-          {/* GALLERY PHOTOS AT BOTTOM */}
           {photos && photos.length > 0 && (
             <div className="mt-20 md:mt-32 pt-12 border-t border-gray-200">
               {article.gallery_location && (
