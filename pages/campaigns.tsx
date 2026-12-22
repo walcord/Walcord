@@ -8,7 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 export default function Campaigns() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [campaigns, setCampaigns] = useState([]);
+  const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const { t } = useLanguage();
 
@@ -18,7 +18,7 @@ export default function Campaigns() {
         .from('campaigns')
         .select('*')
         .order('created_at', { ascending: false });
-        
+
       if (!error && data) {
         setCampaigns(data);
       }
@@ -31,14 +31,15 @@ export default function Campaigns() {
   return (
     <div className="min-h-[100dvh] bg-white text-black font-sans selection:bg-black selection:text-white">
       <Head>
-        <title>Campaigns - WALCORD</title>
+        <title>Campaigns — WALCORD</title>
+        <meta name="description" content="Editorial ballet and dance campaigns by WALCORD." />
+        <link rel="canonical" href="https://walcord.com/campaigns" />
       </Head>
 
       <Header onOpenMenu={() => setIsMenuOpen(true)} />
       <MenuDrawer isOpen={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
 
       <main className="pt-28 md:pt-40 px-6 sm:px-10 md:px-12 max-w-[1600px] mx-auto pb-24">
-        
         {/* Cabecera de sección */}
         <div className="flex flex-col items-center mb-16 md:mb-24">
           <h1 className="text-xs tracking-[0.4em] uppercase text-gray-900 font-light mb-4">
@@ -49,7 +50,9 @@ export default function Campaigns() {
 
         {loading ? (
           <div className="flex justify-center items-center h-[50vh]">
-            <span className="text-[10px] tracking-[0.2em] uppercase text-gray-400 animate-pulse">{t('loading')}</span>
+            <span className="text-[10px] tracking-[0.2em] uppercase text-gray-400 animate-pulse">
+              {t('loading')}
+            </span>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-y-16 gap-x-8 md:gap-y-24 md:gap-x-12">

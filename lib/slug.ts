@@ -1,10 +1,13 @@
 export function slugify(input: string): string {
-  return (input || '')
+  if (!input) return '';
+
+  return input
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
 }
 
 export function getArticleUrl(article: {
@@ -23,4 +26,20 @@ export function extractArticleIdFromParam(param: string): string {
     /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
   );
   return match ? match[1] : param;
+}
+
+export function getCampaignUrl(campaign: {
+  id: string;
+  slug?: string | null;
+  title?: string | null;
+  subjects?: string | null;
+}): string {
+  const base = campaign.slug
+    ? slugify(campaign.slug)
+    : slugify([campaign.title, campaign.subjects].filter(Boolean).join(' '));
+  return base ? `/campaigns/${base}--${campaign.id}` : `/campaigns/${campaign.id}`;
+}
+
+export function extractCampaignIdFromParam(param: string): string {
+  return extractArticleIdFromParam(param);
 }
