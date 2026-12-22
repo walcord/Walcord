@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import type { GetServerSideProps } from 'next';
-import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
 import Header from '../../components/editorial/Header';
@@ -96,6 +95,13 @@ export const getServerSideProps: GetServerSideProps<ArticleDetailProps> = async 
     };
   }
 
+  if (ctx.res) {
+    ctx.res.setHeader(
+      'Cache-Control',
+      'public, s-maxage=300, stale-while-revalidate=86400'
+    );
+  }
+
   const { data: photosData } = await supabase
     .from('article_photos')
     .select('*')
@@ -111,7 +117,6 @@ export const getServerSideProps: GetServerSideProps<ArticleDetailProps> = async 
 };
 
 export default function ArticleDetail({ article, photos }: ArticleDetailProps) {
-  const router = useRouter();
   const { language, t } = useLanguage();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 

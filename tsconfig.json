@@ -13,7 +13,7 @@
     "incremental": true,
     "module": "esnext",
     "esModuleInterop": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "preserve"
@@ -21,9 +21,11 @@
   "include": [
     "next-env.d.ts",
     "**/*.ts",
-    "**/*.tsx"
-, "scripts/patch-scripts.js", "pages/campaigns/[id].js", "middleware.ts.bak"  ],
+    "**/*.tsx",
+    "pages/campaigns/[id].js"
+  ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "walcord-app"
   ]
 }
